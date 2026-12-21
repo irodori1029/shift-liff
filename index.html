@@ -214,7 +214,7 @@
         </select>
       </div>
     </div>
-    <p class="hint" id="periodCaption">前後1ヶ月（合計3ヶ月分）をスクロールして入力できます。</p>
+    <p class="hint" id="periodCaption">翌月分までをスクロールして入力できます。</p>
   </div>
 
   <div class="card">
@@ -254,7 +254,7 @@
 
     <!-- パターンC -->
     <div id="panelC" style="display:none;">
-      <p class="hint">3ヶ月分の範囲から日付を選び、午前＋夕方など複数枠を追加できます（同じ時間帯は重複しません）。</p>
+      <p class="hint">日付を選び、午前＋夕方など複数枠を追加できます（同じ時間帯は重複しません）。</p>
       <div class="field">
         <label for="cDate">希望日</label>
         <input id="cDate" type="date" />
@@ -365,24 +365,20 @@
       const [y, m] = monthInput.value.split('-').map(Number);
       if (!y || !m) return null;
 
-      const prevP = getShiftPeriod(y, m - 1);
       const currP = getShiftPeriod(y, m);
-      const nextP = getShiftPeriod(y, m + 1);
 
-      periodCaption.textContent = `表示中：${prevP.label} ／ ${currP.label} ／ ${nextP.label}`;
+      periodCaption.textContent = `表示中：${currP.label}`;
 
-      const minStr = formatDate(prevP.start);
-      const maxStr = formatDate(nextP.end);
+      const minStr = formatDate(currP.start);
+      const maxStr = formatDate(currP.end);
       cDate.min = minStr;
       cDate.max = maxStr;
       if (!cDate.value || cDate.value < minStr || cDate.value > maxStr) {
-        cDate.value = formatDate(currP.start);
+        cDate.value = minStr;
       }
 
       return [
-        { ...prevP, isCurrent: false },
         { ...currP, isCurrent: true },
-        { ...nextP, isCurrent: false },
       ];
     }
 
