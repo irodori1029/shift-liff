@@ -628,32 +628,89 @@ if (isConfirmed) {
       }
     }
 
-    function renderSummary() {
-      const allDates = new Set([...dayMap.keys(), ...confirmedSet, ...cancelSet]);
-      const sorted = Array.from(allDates).sort((a, b) => a.localeCompare(b));
-      let ngDays = 0;
-      let slotCount = 0;
-      summaryList.innerHTML = '';
+function renderSummary() {
+  const allDates = new Set([...dayMap.keys(), ...confirmedSet, ...cancelSet]);
+  const sorted = Array.from(allDates).sort((a, b) => a.localeCompare(b));
+  let ngDays = 0;
+  let slotCount = 0;
+  summaryList.innerHTML = '';
 
-      if (clearAllPending) {
-        const notice = document.createElement('div');
-        notice.className = 'summary-item is-cancel';
-        notice.innerHTML = `<span>${monthInput.value} の未確定希望を全件取り消し予定</span>`;
-        summaryList.appendChild(notice);
-      }
+  for (const dateStr of sorted) {
+    const isConfirmed = confirmedSet.has(dateStr);
+    const isCancel = cancelSet.has(dateStr);
+    const st = dayMap.get(dateStr);
 
-      for (const dateStr of sorted) {
-        const isConfirmed = confirmedSet.has(dateStr);
-        const isCancel = cancelSet.has(dateStr) || clearAllPending;
-        const st = dayMap.get(dateStr);
+    if (isConfirmed) {
+      const row = document.createElement('div');
+      row.className = 'summary-item';
+      row.innerHTML = `<span>${dateStr}：確定済み（薄い青）</span>`;
+      summaryList.appendChild(row);
+      continue;
+    }
 
-        if (isConfirmed) {
-          const row = document.createElement('div');
-          row.className = 'summary-item';
-          row.innerHTML = `<span>${dateStr}：確定済み（薄い青）</span>`;
-          summaryList.appendChild(row);
-          continue;
+    if (clearAllPending && !isCancel) {
+      continue;
+    }
+
+    if (st && st.ng) {
+      if (!isCancel) ngDays++;
+      const row = document.createElement('div');
+      row.className = 'summary-item' + (isCancel ? ' is-cancel' : '');
+      row.innerHTML = `<span>${dateStr}：NG（希望中）</span>`;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del-btn';
+      del.textContent = isCancel ? '戻す' : '取消';
+      del.onclick = () => {
+        if (isCancel) {
+          cancelSet.delete(dateStr);
+        } else {
+          cancelSet.add(dateStr);
+          dayMap.delete(dateStr);
         }
+        renderCalendar();
+        renderSummary();
+      };
+      row.appendChild(del);
+      summaryList.appendChild(row);
+    }
+
+    if (st) {
+      st.slots.forEach((slot, idx) => {
+        if (!isCancel) slotCount++;
+        const row = document.createElement('div');
+        row.className = 'summary-item' + (isCancel ? ' is-cancel' : '');
+        row.innerHTML = `<span>${dateStr}：入れる（${slot.startTime}〜${slot.endTime}）[枠${idx + 1}・${slot.source}]</span>`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'del-btn';
+        del.textContent = isCancel ? '戻す' : '取消';
+        del.onclick = () => {
+          if (isCancel) {
+            cancelSet.delete(dateStr);
+          } else {
+            cancelSet.add(dateStr);
+            st.slots.splice(idx, 1);
+            cleanupDayState(dateStr);
+          }
+          renderCalendar();
+          renderSummary();
+        };
+        row.appendChild(del);
+        summaryList.appendChild(row);
+      });
+    }
+  }
+
+  if (clearAllPending) {
+    const notice = document.createElement('div');
+    notice.className = 'summary-item';
+    notice.innerHTML = `<span>${monthInput.value} の未確定希望を全件クリア予定（送信で反映）</span>`;
+    summaryList.appendChild(notice);
+  }
+
+  countSummary.textContent = `NG：${ngDays}日 / 枠：${slotCount}件 / 取消予定：${cancelSet.size}日`;
+}
 
         if (st && st.ng) {
           if (!isCancel) ngDays++;
