@@ -81,7 +81,7 @@
       gap: 6px;
     }
     .day-btn {
-      min-height: 54px;
+      min-height: 56px;
       padding: 4px 2px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -95,7 +95,7 @@
     }
     .day-btn:disabled { background: transparent; border-color: transparent; cursor: default; }
     .day-num { font-size: 15px; font-weight: 700; }
-    .day-mark { font-size: 11px; font-weight: 700; line-height: 1.1; }
+    .day-mark { font-size: 10px; font-weight: 700; line-height: 1.15; text-align: center; }
     .day-btn.ng { background: var(--ng-bg); border-color: #fca5a5; color: var(--ng-text); }
     .day-btn.work { background: var(--work-bg); border-color: #93c5fd; color: var(--work-text); }
     .preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -110,7 +110,7 @@
     }
     .preset-btn.active { border-color: var(--work-text); background: var(--work-bg); color: var(--work-text); }
     .summary-list {
-      max-height: 200px;
+      max-height: 220px;
       overflow-y: auto;
       font-size: 13px;
       border-top: 1px solid #e5e7eb;
@@ -120,11 +120,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 6px 0;
       border-bottom: 1px dashed #e5e7eb;
     }
     .del-btn {
       width: auto;
+      flex-shrink: 0;
       padding: 4px 10px;
       font-size: 12px;
       background: #fee2e2;
@@ -193,11 +195,11 @@
 
     <!-- パターンB -->
     <div id="panelB" style="display:none;">
-      <p class="hint">固定の勤務パターンを選んでから、入れる日をタップします。</p>
+      <p class="hint">勤務パターンを選んでから、入れる日をタップします（同じ日に複数枠を追加できます）。</p>
       <div class="preset-bar" id="presetBar">
-        <button type="button" class="preset-btn active" data-start="16:30" data-end="翌 09:00">16:30〜9</button>
-        <button type="button" class="preset-btn active" data-start="16:30" data-end="翌 08:00">16:30〜8</button>
-        <button type="button" class="preset-btn active" data-start="16:30" data-end="翌 07:00">16:30〜7</button>
+        <button type="button" class="preset-btn active" data-start="16:30" data-end="翌 09:00">16:30〜翌9</button>
+        <button type="button" class="preset-btn" data-start="16:30" data-end="翌 08:00">16:30〜8</button>
+        <button type="button" class="preset-btn" data-start="16:30" data-end="翌 07:00">16:30〜7</button>
         <button type="button" class="preset-btn" data-start="20:00" data-end="翌 09:00">20〜9</button>
         <button type="button" class="preset-btn" data-start="20:00" data-end="翌 08:00">20〜8</button>
         <button type="button" class="preset-btn" data-start="20:00" data-end="翌 07:00">20〜7</button>
@@ -221,7 +223,7 @@
 
     <!-- パターンC -->
     <div id="panelC" style="display:none;">
-      <p class="hint">固定以外のイレギュラーな日・時間を追加します（同じ日は上書きされます）。</p>
+      <p class="hint">午前＋夕方など、同じ日に複数枠を追加できます（同じ時間帯は重複しません）。</p>
       <div class="field">
         <label for="cDate">希望日</label>
         <input id="cDate" type="date" />
@@ -236,12 +238,12 @@
           <select id="cEnd"></select>
         </div>
       </div>
-      <button type="button" id="addCBtn">この日程を追加・上書き</button>
+      <button type="button" id="addCBtn">この時間帯を追加</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="badge-row" id="countSummary">NG：0日 / 入れる：0日</div>
+    <div class="badge-row" id="countSummary">NG：0日 / 枠：0件</div>
     <div class="summary-list" id="summaryList"></div>
   </div>
 
@@ -254,14 +256,14 @@
     const LIFF_ID = 'YOUR_LIFF_ID';
     const GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
 
-    const START_TIMES = ['07:00','08:00','09:00','10:00','13:00','16:00','16:30','17:00','18:00','20:00','22:00'];
+    const START_TIMES = ['07:00','08:00','09:00','10:00','12:00','13:00','16:00','16:30','17:00','18:00','20:00','22:00'];
     const END_TIMES = [
-      '12:00','15:00','17:00','18:00','20:00','21:00',
+      '12:00','15:00','16:30','17:00','18:00','19:00','20:00','21:00',
       '翌 07:00','翌 08:00','翌 09:00','翌 10:00'
     ];
 
-    // 日付キー 'YYYY-MM-DD' -> { type: 'NG'|'入れる', startTime: '', endTime: '', source: 'A'|'B'|'C' }
-    const entriesMap = new Map();
+    // 日付 'YYYY-MM-DD' -> { ng: boolean, slots: Array<{ startTime, endTime, source }> }
+    const dayMap = new Map();
     let currentTab = 'A';
     let currentPreset = { startTime: '16:30', endTime: '翌 09:00' };
 
@@ -276,6 +278,29 @@
     const countSummary = document.getElementById('countSummary');
     const submitBtn = document.getElementById('submitBtn');
 
+    function getDayState(dateStr) {
+      if (!dayMap.has(dateStr)) {
+        dayMap.set(dateStr, { ng: false, slots: [] });
+      }
+      return dayMap.get(dateStr);
+    }
+
+    function cleanupDayState(dateStr) {
+      const st = dayMap.get(dateStr);
+      if (st && !st.ng && st.slots.length === 0) {
+        dayMap.delete(dateStr);
+      }
+    }
+
+    function addSlot(dateStr, startTime, endTime, source) {
+      const st = getDayState(dateStr);
+      st.ng = false;
+      const exists = st.slots.some(s => s.startTime === startTime && s.endTime === endTime);
+      if (!exists) {
+        st.slots.push({ startTime, endTime, source });
+      }
+    }
+
     function initDefaults() {
       const now = new Date();
       const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -285,8 +310,8 @@
 
       START_TIMES.forEach(t => cStart.add(new Option(t, t)));
       END_TIMES.forEach(t => cEnd.add(new Option(t, t)));
-      cStart.value = '16:00';
-      cEnd.value = '20:00';
+      cStart.value = '09:00';
+      cEnd.value = '12:00';
     }
 
     function syncCDateBounds() {
@@ -320,47 +345,48 @@
 
       for (let d = 1; d <= lastDate; d++) {
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const existing = entriesMap.get(dateStr);
+        const st = dayMap.get(dateStr);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'day-btn';
 
         let mark = '';
-        if (existing) {
-          if (existing.type === 'NG') {
+        if (st) {
+          if (st.ng) {
             btn.classList.add('ng');
             mark = 'NG';
-          } else {
+          } else if (st.slots.length > 0) {
             btn.classList.add('work');
-            mark = `${existing.startTime}〜${existing.endTime.replace('翌 ', '翌')}`;
+            if (st.slots.length === 1) {
+              const s = st.slots[0];
+              mark = `${s.startTime}〜${s.endTime.replace('翌 ', '翌')}`;
+            } else {
+              mark = `${st.slots.length}枠`;
+            }
           }
         }
         btn.innerHTML = `<span class="day-num">${d}</span><span class="day-mark">${mark}</span>`;
 
         btn.addEventListener('click', () => {
           if (currentTab === 'A') {
-            const cur = entriesMap.get(dateStr);
-            if (cur && cur.type === 'NG') {
-              entriesMap.delete(dateStr);
+            const cur = getDayState(dateStr);
+            if (cur.ng) {
+              cur.ng = false;
             } else {
-              entriesMap.set(dateStr, { type: 'NG', startTime: '', endTime: '', source: 'A' });
+              cur.ng = true;
+              cur.slots = [];
             }
+            cleanupDayState(dateStr);
           } else if (currentTab === 'B') {
-            const cur = entriesMap.get(dateStr);
-            if (
-              cur &&
-              cur.type === '入れる' &&
-              cur.startTime === currentPreset.startTime &&
-              cur.endTime === currentPreset.endTime
-            ) {
-              entriesMap.delete(dateStr);
+            const cur = getDayState(dateStr);
+            const idx = cur.slots.findIndex(
+              s => s.startTime === currentPreset.startTime && s.endTime === currentPreset.endTime
+            );
+            if (idx >= 0) {
+              cur.slots.splice(idx, 1);
+              cleanupDayState(dateStr);
             } else {
-              entriesMap.set(dateStr, {
-                type: '入れる',
-                startTime: currentPreset.startTime,
-                endTime: currentPreset.endTime,
-                source: 'B'
-              });
+              addSlot(dateStr, currentPreset.startTime, currentPreset.endTime, 'B');
             }
           }
           renderCalendar();
@@ -372,36 +398,52 @@
     }
 
     function renderSummary() {
-      const sorted = Array.from(entriesMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-      let ngCount = 0;
-      let workCount = 0;
+      const sorted = Array.from(dayMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      let ngDays = 0;
+      let slotCount = 0;
       summaryList.innerHTML = '';
 
-      for (const [dateStr, item] of sorted) {
-        if (item.type === 'NG') ngCount++;
-        else workCount++;
+      for (const [dateStr, st] of sorted) {
+        if (st.ng) {
+          ngDays++;
+          const row = document.createElement('div');
+          row.className = 'summary-item';
+          row.innerHTML = `<span>${dateStr}：NG</span>`;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'del-btn';
+          del.textContent = '削除';
+          del.onclick = () => {
+            st.ng = false;
+            cleanupDayState(dateStr);
+            renderCalendar();
+            renderSummary();
+          };
+          row.appendChild(del);
+          summaryList.appendChild(row);
+        }
 
-        const row = document.createElement('div');
-        row.className = 'summary-item';
-        const detail = item.type === 'NG'
-          ? 'NG'
-          : `入れる（${item.startTime}〜${item.endTime}）[${item.source}]`;
-        row.innerHTML = `<span>${dateStr}：${detail}</span>`;
-
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'del-btn';
-        del.textContent = '削除';
-        del.onclick = () => {
-          entriesMap.delete(dateStr);
-          renderCalendar();
-          renderSummary();
-        };
-        row.appendChild(del);
-        summaryList.appendChild(row);
+        st.slots.forEach((slot, idx) => {
+          slotCount++;
+          const row = document.createElement('div');
+          row.className = 'summary-item';
+          row.innerHTML = `<span>${dateStr}：入れる（${slot.startTime}〜${slot.endTime}）[枠${idx + 1}・${slot.source}]</span>`;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'del-btn';
+          del.textContent = '削除';
+          del.onclick = () => {
+            st.slots.splice(idx, 1);
+            cleanupDayState(dateStr);
+            renderCalendar();
+            renderSummary();
+          };
+          row.appendChild(del);
+          summaryList.appendChild(row);
+        });
       }
 
-      countSummary.textContent = `NG：${ngCount}日 / 入れる：${workCount}日`;
+      countSummary.textContent = `NG：${ngDays}日 / 枠：${slotCount}件`;
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -424,18 +466,13 @@
 
     document.getElementById('addCBtn').addEventListener('click', () => {
       if (!cDate.value) return alert('希望日を選んでください。');
-      entriesMap.set(cDate.value, {
-        type: '入れる',
-        startTime: cStart.value,
-        endTime: cEnd.value,
-        source: 'C'
-      });
+      addSlot(cDate.value, cStart.value, cEnd.value, 'C');
       renderCalendar();
       renderSummary();
     });
 
     monthInput.addEventListener('change', () => {
-      entriesMap.clear();
+      dayMap.clear();
       syncCDateBounds();
       renderCalendar();
       renderSummary();
@@ -444,16 +481,23 @@
     submitBtn.addEventListener('click', async () => {
       const name = nameInput.value.trim();
       if (!name) return alert('名前を入力してください。');
-      if (entriesMap.size === 0) return alert('希望日が1件も入力されていません。');
 
-      const entries = Array.from(entriesMap.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([date, item]) => ({
-          date,
-          type: item.type,
-          startTime: item.startTime,
-          endTime: item.endTime
-        }));
+      const entries = [];
+      const sorted = Array.from(dayMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      for (const [date, st] of sorted) {
+        if (st.ng) {
+          entries.push({ date, type: 'NG', startTime: '', endTime: '' });
+        }
+        for (const slot of st.slots) {
+          entries.push({
+            date,
+            type: '入れる',
+            startTime: slot.startTime,
+            endTime: slot.endTime
+          });
+        }
+      }
+      if (entries.length === 0) return alert('希望日が1件も入力されていません。');
 
       const payload = {
         targetMonth: monthInput.value,
