@@ -354,7 +354,44 @@
     const LIFF_ID = 'YOUR_LIFF_ID';
     const GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzxFzWaM0gmjOAhCB3QLNM65Y-Q6DH9fpOP2fFlCycYZXv90g4RuXv9JJf9sH18ucBGBQ/exec';
     const STORAGE_NAME_KEY = 'shift_liff_fixed_name_v1';
+function getDraftKey() {
+  const name = (nameInput.value || '').trim();
+  const month = (monthInput.value || '').trim();
+  return `shift_liff_draft_v1_${month}_${name}`;
+}
 
+function saveLocalDraft() {
+  const name = (nameInput.value || '').trim();
+  const month = (monthInput.value || '').trim();
+  if (!name || !month) return;
+  const data = {
+    paidLeaveDays: Number(paidLeaveInput.value || 0),
+    dayMap: Array.from(dayMap.entries()),
+    confirmedDates: Array.from(confirmedSet)
+  };
+  localStorage.setItem(getDraftKey(), JSON.stringify(data));
+}
+
+function loadLocalDraft() {
+  const name = (nameInput.value || '').trim();
+  const month = (monthInput.value || '').trim();
+  if (!name || !month) return false;
+  const raw = localStorage.getItem(getDraftKey());
+  if (!raw) return false;
+  try {
+    const data = JSON.parse(raw);
+    dayMap.clear();
+    confirmedSet.clear();
+    (data.confirmedDates || []).forEach(d => confirmedSet.add(d));
+    (data.dayMap || []).forEach(([date, st]) => dayMap.set(date, st));
+    if (typeof data.paidLeaveDays === 'number') {
+      paidLeaveInput.value = String(data.paidLeaveDays);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
     const START_TIMES = ['07:00','08:00','09:00','10:00','12:00','13:00','16:00','16:30','17:00','18:00','20:00','22:00'];
     const END_TIMES = [
       '12:00','15:00','16:30','17:00','18:00','19:00','20:00','21:00',
