@@ -555,32 +555,31 @@ function loadLocalDraft() {
           const dNum = cursor.getDate();
           const mNum = cursor.getMonth() + 1;
           const st = dayMap.get(dateStr);
-          const isConfirmed = confirmedSet.has(dateStr);
-          const isCancel = cancelSet.has(dateStr) || clearAllPending;
+const isConfirmed = confirmedSet.has(dateStr);
+const isCancel = cancelSet.has(dateStr); // clearAllPending ではグレーにしない
 
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'day-btn';
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'day-btn';
 
-          let mark = '';
-          if (isConfirmed) {
-            btn.classList.add('confirmed');
-            mark = '確定';
-          } else if (isCancel) {
-            btn.classList.add('cancel-mark');
-            mark = '取消';
-          } else if (st) {
-            if (st.ng) {
-              btn.classList.add('ng');
-              mark = 'NG';
-            } else if (st.slots.length > 0) {
-              btn.classList.add('pending');
-              mark = st.slots.length === 1
-                ? `${st.slots[0].startTime}〜${st.slots[0].endTime.replace('翌 ', '翌')}`
-                : `${st.slots.length}枠`;
-            }
-          }
-
+let mark = '';
+if (isConfirmed) {
+  btn.classList.add('confirmed');
+  mark = '確定';
+} else if (isCancel) {
+  btn.classList.add('cancel-mark');
+  mark = '取消';
+} else if (!clearAllPending && st) {
+  if (st.ng) {
+    btn.classList.add('ng');
+    mark = 'NG';
+  } else if (st.slots.length > 0) {
+    btn.classList.add('pending');
+    mark = st.slots.length === 1
+      ? `${st.slots[0].startTime}〜${st.slots[0].endTime.replace('翌 ', '翌')}`
+      : `${st.slots.length}枠`;
+  }
+}
           const subLabel = dNum === 1 || dNum === 21 ? `${mNum}/${dNum}` : `${dNum}`;
           btn.innerHTML = `<span class="day-num">${subLabel}</span><span class="day-mark">${mark}</span>`;
 
@@ -748,17 +747,18 @@ function loadLocalDraft() {
       }
     });
 
-    document.getElementById('clearAllBtn').addEventListener('click', () => {
-      const name = nameInput.value.trim();
-      if (!name) return alert('名前を入力してください。');
-      if (!confirm(`${name}さんの ${monthInput.value} 分の希望を全て取り消しますか？`)) return;
-      if (!confirm('本当に全件取り消しとして送信キューに入れますか？（確定済みの日は残ります）')) return;
-      clearAllPending = true;
-      dayMap.clear();
-      cancelSet.clear();
-      renderCalendar();
-      renderSummary();
-    });
+document.getElementById('clearAllBtn').addEventListener('click', () => {
+  const name = nameInput.value.trim();
+  if (!name) return alert('名前を入力してください。');
+  if (!confirm(`${name}さんの ${monthInput.value} 分の希望を全て取り消しますか？`)) return;
+  if (!confirm('本当に全件取り消しとして送信キューに入れますか？（確定済みの日は残ります）')) return;
+  clearAllPending = true;
+  dayMap.clear();
+  cancelSet.clear();
+  localStorage.removeItem(getDraftKey());
+  renderCalendar();
+  renderSummary();
+});
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
