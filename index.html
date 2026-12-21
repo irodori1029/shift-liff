@@ -712,59 +712,6 @@ function renderSummary() {
   countSummary.textContent = `NG：${ngDays}日 / 枠：${slotCount}件 / 取消予定：${cancelSet.size}日`;
 }
 
-        if (st && st.ng) {
-          if (!isCancel) ngDays++;
-          const row = document.createElement('div');
-          row.className = 'summary-item' + (isCancel ? ' is-cancel' : '');
-          row.innerHTML = `<span>${dateStr}：NG（希望中）</span>`;
-          const del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'del-btn';
-          del.textContent = isCancel ? '戻す' : '取消';
-          del.onclick = () => {
-            if (isCancel) {
-              cancelSet.delete(dateStr);
-            } else {
-              cancelSet.add(dateStr);
-              dayMap.delete(dateStr);
-            }
-            renderCalendar();
-            renderSummary();
-          };
-          row.appendChild(del);
-          summaryList.appendChild(row);
-        }
-
-        if (st) {
-          st.slots.forEach((slot, idx) => {
-            if (!isCancel) slotCount++;
-            const row = document.createElement('div');
-            row.className = 'summary-item' + (isCancel ? ' is-cancel' : '');
-            row.innerHTML = `<span>${dateStr}：入れる（${slot.startTime}〜${slot.endTime}）[枠${idx + 1}・${slot.source}]</span>`;
-            const del = document.createElement('button');
-            del.type = 'button';
-            del.className = 'del-btn';
-            del.textContent = isCancel ? '戻す' : '取消';
-            del.onclick = () => {
-              if (isCancel) {
-                cancelSet.delete(dateStr);
-              } else {
-                cancelSet.add(dateStr);
-                st.slots.splice(idx, 1);
-                cleanupDayState(dateStr);
-              }
-              renderCalendar();
-              renderSummary();
-            };
-            row.appendChild(del);
-            summaryList.appendChild(row);
-          });
-        }
-      }
-
-      countSummary.textContent = `NG：${ngDays}日 / 枠：${slotCount}件 / 取消予定：${cancelSet.size}日`;
-    }
-
     async function loadSubmittedData() {
       const name = nameInput.value.trim();
       const targetMonth = monthInput.value;
