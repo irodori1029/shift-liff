@@ -15,8 +15,12 @@
       --primary: #06c755;
       --ng-bg: #fee2e2;
       --ng-text: #991b1b;
+      --pending-bg: #fef9c3;
+      --pending-text: #854d0e;
       --work-bg: #dbeafe;
       --work-text: #1e40af;
+      --cancel-bg: #e5e7eb;
+      --cancel-text: #4b5563;
     }
     * { box-sizing: border-box; }
     body {
@@ -25,7 +29,7 @@
       background: var(--bg);
       color: var(--text);
       padding: 14px;
-      padding-bottom: 96px;
+      padding-bottom: 104px;
     }
     .card {
       background: var(--card);
@@ -47,6 +51,45 @@
       background: #fff;
       color: var(--text);
     }
+    input[readonly] {
+      background: #f3f4f6;
+      color: #374151;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .sub-btn {
+      flex: 1 1 140px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #f9fafb;
+      cursor: pointer;
+    }
+    .danger-btn {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+    .legend {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .legend span {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .lg-pending { background: var(--pending-bg); color: var(--pending-text); }
+    .lg-confirmed { background: var(--work-bg); color: var(--work-text); }
+    .lg-ng { background: var(--ng-bg); color: var(--ng-text); }
+    .lg-cancel { background: var(--cancel-bg); color: var(--cancel-text); text-decoration: line-through; }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -124,7 +167,14 @@
     .day-num { font-size: 14px; font-weight: 700; }
     .day-mark { font-size: 10px; font-weight: 700; line-height: 1.15; text-align: center; }
     .day-btn.ng { background: var(--ng-bg); border-color: #fca5a5; color: var(--ng-text); }
-    .day-btn.work { background: var(--work-bg); border-color: #93c5fd; color: var(--work-text); }
+    .day-btn.pending { background: var(--pending-bg); border-color: #fde047; color: var(--pending-text); }
+    .day-btn.confirmed { background: var(--work-bg); border-color: #93c5fd; color: var(--work-text); }
+    .day-btn.cancel-mark {
+      background: var(--cancel-bg);
+      border-color: #9ca3af;
+      color: var(--cancel-text);
+      text-decoration: line-through;
+    }
     .preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .preset-btn {
       flex: 1 1 auto;
@@ -137,7 +187,7 @@
     }
     .preset-btn.active { border-color: var(--work-text); background: var(--work-bg); color: var(--work-text); }
     .summary-list {
-      max-height: 220px;
+      max-height: 240px;
       overflow-y: auto;
       font-size: 13px;
       border-top: 1px solid #e5e7eb;
@@ -150,6 +200,10 @@
       gap: 8px;
       padding: 6px 0;
       border-bottom: 1px dashed #e5e7eb;
+    }
+    .summary-item.is-cancel span {
+      text-decoration: line-through;
+      color: var(--cancel-text);
     }
     .del-btn {
       width: auto;
@@ -185,7 +239,7 @@
     <h1>シフト希望</h1>
     <div class="row">
       <div class="field">
-        <label for="nameInput">名前</label>
+        <label for="nameInput">名前（初回入力で固定）</label>
         <input id="nameInput" type="text" placeholder="例：佐藤" required />
       </div>
       <div class="field">
@@ -193,7 +247,7 @@
         <input id="monthInput" type="month" required />
       </div>
       <div class="field">
-        <label for="paidLeaveInput">有給買取（1日＝夜7.0hで買取）</label>
+        <label for="paidLeaveInput">有給買取希望（1日＝夜7.0hで買取）</label>
         <select id="paidLeaveInput">
           <option value="0">0日</option>
           <option value="1">1日</option>
@@ -214,10 +268,20 @@
         </select>
       </div>
     </div>
-    <p class="hint" id="periodCaption">翌月分までをスクロールして入力できます。</p>
+    <div class="btn-row">
+      <button type="button" class="sub-btn" id="loadBtn">送信済みを確認・読み込み</button>
+      <button type="button" class="sub-btn" id="adminUnlockBtn" style="display:none;">管理者：名前ロック解除</button>
+    </div>
+    <p class="hint" id="periodCaption">次回対象月（21日〜翌20日）を入力できます。</p>
   </div>
 
   <div class="card">
+    <div class="legend">
+      <span class="lg-pending">薄い黄色：希望中（未確定）</span>
+      <span class="lg-confirmed">薄い青：確定済み</span>
+      <span class="lg-ng">赤：NG希望</span>
+      <span class="lg-cancel">取消予定</span>
+    </div>
     <div class="tabs">
       <button type="button" class="tab-btn active" data-tab="A">A：NG日<br>(カレンダー)</button>
       <button type="button" class="tab-btn" data-tab="B">B：固定枠<br>(カレンダー)</button>
@@ -226,7 +290,7 @@
 
     <!-- パターンA -->
     <div id="panelA">
-      <p class="hint">入れない日をタップして「NG」を付けます（もう一度押すと解除）。</p>
+      <p class="hint">入れない日をタップして「NG」を付けます（もう一度押すと解除。確定済みの日は変更できません）。</p>
     </div>
 
     <!-- パターンB -->
@@ -249,7 +313,7 @@
       </div>
     </div>
 
-    <!-- 共通カレンダー（A・B用：2ヶ月スクロール） -->
+    <!-- 共通カレンダー（A・B用：次回1ヶ月分） -->
     <div id="calendarBox" class="scroll-cal"></div>
 
     <!-- パターンC -->
@@ -274,7 +338,10 @@
   </div>
 
   <div class="card">
-    <div class="badge-row" id="countSummary">NG：0日 / 枠：0件</div>
+    <div class="badge-row" id="countSummary">NG：0日 / 枠：0件 / 取消予定：0日</div>
+    <div class="btn-row">
+      <button type="button" class="sub-btn danger-btn" id="clearAllBtn">全ての予定取り消し（この月）</button>
+    </div>
     <div class="summary-list" id="summaryList"></div>
   </div>
 
@@ -286,6 +353,7 @@
     // ★ 要設定：LIFF ID と GAS WebアプリURL
     const LIFF_ID = 'YOUR_LIFF_ID';
     const GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzxFzWaM0gmjOAhCB3QLNM65Y-Q6DH9fpOP2fFlCycYZXv90g4RuXv9JJf9sH18ucBGBQ/exec';
+    const STORAGE_NAME_KEY = 'shift_liff_fixed_name_v1';
 
     const START_TIMES = ['07:00','08:00','09:00','10:00','12:00','13:00','16:00','16:30','17:00','18:00','20:00','22:00'];
     const END_TIMES = [
@@ -295,9 +363,13 @@
 
     // 日付 'YYYY-MM-DD' -> { ng: boolean, slots: Array<{ startTime, endTime, source }> }
     const dayMap = new Map();
+    const confirmedSet = new Set();
+    const cancelSet = new Set();
+    let clearAllPending = false;
     let currentTab = 'A';
     let currentPreset = { startTime: '16:30', endTime: '翌 09:00' };
 
+    const isAdmin = new URLSearchParams(location.search).get('admin') === '1';
     const nameInput = document.getElementById('nameInput');
     const monthInput = document.getElementById('monthInput');
     const paidLeaveInput = document.getElementById('paidLeaveInput');
@@ -309,6 +381,7 @@
     const summaryList = document.getElementById('summaryList');
     const countSummary = document.getElementById('countSummary');
     const submitBtn = document.getElementById('submitBtn');
+    const adminUnlockBtn = document.getElementById('adminUnlockBtn');
 
     function formatDate(d) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -325,6 +398,30 @@
       };
     }
 
+    function initNameLock() {
+      const saved = (localStorage.getItem(STORAGE_NAME_KEY) || '').trim();
+      if (saved) nameInput.value = saved;
+      if (isAdmin) {
+        adminUnlockBtn.style.display = 'inline-block';
+        nameInput.readOnly = false;
+      } else if (saved) {
+        nameInput.readOnly = true;
+      }
+    }
+
+    function lockNameIfNeeded(name) {
+      const trimmed = String(name || '').trim();
+      if (!trimmed) return;
+      localStorage.setItem(STORAGE_NAME_KEY, trimmed);
+      if (!isAdmin) nameInput.readOnly = true;
+    }
+
+    adminUnlockBtn.addEventListener('click', () => {
+      if (!confirm('管理者モード：名前ロックを解除して変更しますか？')) return;
+      nameInput.readOnly = false;
+      nameInput.focus();
+    });
+
     function getDayState(dateStr) {
       if (!dayMap.has(dateStr)) {
         dayMap.set(dateStr, { ng: false, slots: [] });
@@ -340,6 +437,8 @@
     }
 
     function addSlot(dateStr, startTime, endTime, source) {
+      cancelSet.delete(dateStr);
+      clearAllPending = false;
       const st = getDayState(dateStr);
       st.ng = false;
       const exists = st.slots.some(s => s.startTime === startTime && s.endTime === endTime);
@@ -366,7 +465,6 @@
       if (!y || !m) return null;
 
       const currP = getShiftPeriod(y, m);
-
       periodCaption.textContent = `表示中：${currP.label}`;
 
       const minStr = formatDate(currP.start);
@@ -377,9 +475,7 @@
         cDate.value = minStr;
       }
 
-      return [
-        { ...currP, isCurrent: true },
-      ];
+      return [{ ...currP, isCurrent: true }];
     }
 
     function renderCalendar() {
@@ -422,18 +518,26 @@
           const dNum = cursor.getDate();
           const mNum = cursor.getMonth() + 1;
           const st = dayMap.get(dateStr);
+          const isConfirmed = confirmedSet.has(dateStr);
+          const isCancel = cancelSet.has(dateStr) || clearAllPending;
 
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'day-btn';
 
           let mark = '';
-          if (st) {
+          if (isConfirmed) {
+            btn.classList.add('confirmed');
+            mark = '確定';
+          } else if (isCancel) {
+            btn.classList.add('cancel-mark');
+            mark = '取消';
+          } else if (st) {
             if (st.ng) {
               btn.classList.add('ng');
               mark = 'NG';
             } else if (st.slots.length > 0) {
-              btn.classList.add('work');
+              btn.classList.add('pending');
               mark = st.slots.length === 1
                 ? `${st.slots[0].startTime}〜${st.slots[0].endTime.replace('翌 ', '翌')}`
                 : `${st.slots.length}枠`;
@@ -444,6 +548,12 @@
           btn.innerHTML = `<span class="day-num">${subLabel}</span><span class="day-mark">${mark}</span>`;
 
           btn.addEventListener('click', () => {
+            if (isConfirmed) {
+              alert(`${dateStr} は確定済みのため変更できません。管理者へご連絡ください。`);
+              return;
+            }
+            cancelSet.delete(dateStr);
+            clearAllPending = false;
             if (currentTab === 'A') {
               const cur = getDayState(dateStr);
               if (cur.ng) {
@@ -483,24 +593,48 @@
     }
 
     function renderSummary() {
-      const sorted = Array.from(dayMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+      const allDates = new Set([...dayMap.keys(), ...confirmedSet, ...cancelSet]);
+      const sorted = Array.from(allDates).sort((a, b) => a.localeCompare(b));
       let ngDays = 0;
       let slotCount = 0;
       summaryList.innerHTML = '';
 
-      for (const [dateStr, st] of sorted) {
-        if (st.ng) {
-          ngDays++;
+      if (clearAllPending) {
+        const notice = document.createElement('div');
+        notice.className = 'summary-item is-cancel';
+        notice.innerHTML = `<span>${monthInput.value} の未確定希望を全件取り消し予定</span>`;
+        summaryList.appendChild(notice);
+      }
+
+      for (const dateStr of sorted) {
+        const isConfirmed = confirmedSet.has(dateStr);
+        const isCancel = cancelSet.has(dateStr) || clearAllPending;
+        const st = dayMap.get(dateStr);
+
+        if (isConfirmed) {
           const row = document.createElement('div');
           row.className = 'summary-item';
-          row.innerHTML = `<span>${dateStr}：NG</span>`;
+          row.innerHTML = `<span>${dateStr}：確定済み（薄い青）</span>`;
+          summaryList.appendChild(row);
+          continue;
+        }
+
+        if (st && st.ng) {
+          if (!isCancel) ngDays++;
+          const row = document.createElement('div');
+          row.className = 'summary-item' + (isCancel ? ' is-cancel' : '');
+          row.innerHTML = `<span>${dateStr}：NG（希望中）</span>`;
           const del = document.createElement('button');
           del.type = 'button';
           del.className = 'del-btn';
-          del.textContent = '削除';
+          del.textContent = isCancel ? '戻す' : '取消';
           del.onclick = () => {
-            st.ng = false;
-            cleanupDayState(dateStr);
+            if (isCancel) {
+              cancelSet.delete(dateStr);
+            } else {
+              cancelSet.add(dateStr);
+              dayMap.delete(dateStr);
+            }
             renderCalendar();
             renderSummary();
           };
@@ -508,28 +642,86 @@
           summaryList.appendChild(row);
         }
 
-        st.slots.forEach((slot, idx) => {
-          slotCount++;
-          const row = document.createElement('div');
-          row.className = 'summary-item';
-          row.innerHTML = `<span>${dateStr}：入れる（${slot.startTime}〜${slot.endTime}）[枠${idx + 1}・${slot.source}]</span>`;
-          const del = document.createElement('button');
-          del.type = 'button';
-          del.className = 'del-btn';
-          del.textContent = '削除';
-          del.onclick = () => {
-            st.slots.splice(idx, 1);
-            cleanupDayState(dateStr);
-            renderCalendar();
-            renderSummary();
-          };
-          row.appendChild(del);
-          summaryList.appendChild(row);
-        });
+        if (st) {
+          st.slots.forEach((slot, idx) => {
+            if (!isCancel) slotCount++;
+            const row = document.createElement('div');
+            row.className = 'summary-item' + (isCancel ? ' is-cancel' : '');
+            row.innerHTML = `<span>${dateStr}：入れる（${slot.startTime}〜${slot.endTime}）[枠${idx + 1}・${slot.source}]</span>`;
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'del-btn';
+            del.textContent = isCancel ? '戻す' : '取消';
+            del.onclick = () => {
+              if (isCancel) {
+                cancelSet.delete(dateStr);
+              } else {
+                cancelSet.add(dateStr);
+                st.slots.splice(idx, 1);
+                cleanupDayState(dateStr);
+              }
+              renderCalendar();
+              renderSummary();
+            };
+            row.appendChild(del);
+            summaryList.appendChild(row);
+          });
+        }
       }
 
-      countSummary.textContent = `NG：${ngDays}日 / 枠：${slotCount}件`;
+      countSummary.textContent = `NG：${ngDays}日 / 枠：${slotCount}件 / 取消予定：${cancelSet.size}日`;
     }
+
+    async function loadSubmittedData() {
+      const name = nameInput.value.trim();
+      const targetMonth = monthInput.value;
+      if (!name || !targetMonth) return alert('名前と対象月を入力してください。');
+
+      const url = `${GAS_WEBHOOK_URL}?targetMonth=${encodeURIComponent(targetMonth)}&name=${encodeURIComponent(name)}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || '読み込み失敗');
+
+      dayMap.clear();
+      confirmedSet.clear();
+      cancelSet.clear();
+      clearAllPending = false;
+
+      (json.confirmedDates || []).forEach(d => confirmedSet.add(d));
+      (json.entries || []).forEach(item => {
+        if (!item.date) return;
+        if (item.type === 'NG') {
+          const st = getDayState(item.date);
+          st.ng = true;
+          st.slots = [];
+        } else if (item.type === '入れる') {
+          addSlot(item.date, item.startTime || '', item.endTime || '', 'DB');
+        }
+      });
+
+      renderCalendar();
+      renderSummary();
+    }
+
+    document.getElementById('loadBtn').addEventListener('click', async () => {
+      try {
+        await loadSubmittedData();
+      } catch (err) {
+        alert('読み込みエラー：' + err.message);
+      }
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      const name = nameInput.value.trim();
+      if (!name) return alert('名前を入力してください。');
+      if (!confirm(`${name}さんの ${monthInput.value} 分の希望を全て取り消しますか？`)) return;
+      if (!confirm('本当に全件取り消しとして送信キューに入れますか？（確定済みの日は残ります）')) return;
+      clearAllPending = true;
+      dayMap.clear();
+      cancelSet.clear();
+      renderCalendar();
+      renderSummary();
+    });
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -551,6 +743,7 @@
 
     document.getElementById('addCBtn').addEventListener('click', () => {
       if (!cDate.value) return alert('希望日を選んでください。');
+      if (confirmedSet.has(cDate.value)) return alert('確定済みの日は変更できません。');
       addSlot(cDate.value, cStart.value, cEnd.value, 'C');
       renderCalendar();
       renderSummary();
@@ -568,6 +761,7 @@
       const entries = [];
       const sorted = Array.from(dayMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
       for (const [date, st] of sorted) {
+        if (confirmedSet.has(date)) continue;
         if (st.ng) {
           entries.push({ date, type: 'NG', startTime: '', endTime: '' });
         }
@@ -582,7 +776,8 @@
       }
 
       const paidLeaveDays = Number(paidLeaveInput.value || 0);
-      if (entries.length === 0 && paidLeaveDays === 0) {
+      const cancelDates = Array.from(cancelSet);
+      if (entries.length === 0 && cancelDates.length === 0 && !clearAllPending && paidLeaveDays === 0) {
         const okNoChange = confirm('希望日が0件・有給買取0日ですが、「変更なし（固定シフトどおり）」として送信しますか？');
         if (!okNoChange) return;
       }
@@ -591,7 +786,9 @@
         targetMonth: monthInput.value,
         name,
         paidLeaveDays,
-        entries
+        entries,
+        cancelDates,
+        clearAll: clearAllPending
       };
 
       submitBtn.disabled = true;
@@ -606,12 +803,15 @@
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || '送信失敗');
 
-        alert(`送信しました（${entries.length}件 / 有給買取希望：${payload.paidLeaveDays}日）`);
+        lockNameIfNeeded(name);
+        alert(`送信しました（${entries.length}件 / 取消：${clearAllPending ? '全件' : cancelDates.length + '日'} / 有給買取希望：${payload.paidLeaveDays}日）`);
+        await loadSubmittedData();
         if (window.liff && liff.isInClient()) {
           liff.closeWindow();
         }
       } catch (err) {
         alert('送信エラー：' + err.message);
+      } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = 'まとめて送信する';
       }
@@ -619,6 +819,7 @@
 
     (async () => {
       initDefaults();
+      initNameLock();
       renderCalendar();
       renderSummary();
       if (window.liff && LIFF_ID !== 'YOUR_LIFF_ID') {
