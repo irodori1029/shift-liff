@@ -66,6 +66,33 @@
       background: var(--text);
       color: #fff;
     }
+    .scroll-cal {
+      max-height: 460px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .period-block {
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e5e7eb;
+    }
+    .period-block:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+    }
+    .period-header {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 4px 0 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #f3f4f6;
+    }
+    .period-header.current {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
     .cal-head {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -81,7 +108,7 @@
       gap: 6px;
     }
     .day-btn {
-      min-height: 56px;
+      min-height: 58px;
       padding: 4px 2px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -94,7 +121,7 @@
       cursor: pointer;
     }
     .day-btn:disabled { background: transparent; border-color: transparent; cursor: default; }
-    .day-num { font-size: 15px; font-weight: 700; }
+    .day-num { font-size: 14px; font-weight: 700; }
     .day-mark { font-size: 10px; font-weight: 700; line-height: 1.15; text-align: center; }
     .day-btn.ng { background: var(--ng-bg); border-color: #fca5a5; color: var(--ng-text); }
     .day-btn.work { background: var(--work-bg); border-color: #93c5fd; color: var(--work-text); }
@@ -162,11 +189,11 @@
         <input id="nameInput" type="text" placeholder="例：佐藤" required />
       </div>
       <div class="field">
-        <label for="monthInput">対象月</label>
+        <label for="monthInput">対象月（21日〜翌20日）</label>
         <input id="monthInput" type="month" required />
       </div>
       <div class="field">
-<label for="paidLeaveInput">有給買取希望（1日＝夜7.0hで買い取ります）</label>
+        <label for="paidLeaveInput">有給買取希望（1日＝夜7.0hで買い取ります）</label>
         <select id="paidLeaveInput">
           <option value="0">0日</option>
           <option value="1">1日</option>
@@ -187,6 +214,7 @@
         </select>
       </div>
     </div>
+    <p class="hint" id="periodCaption">前後1ヶ月（合計3ヶ月分）をスクロールして入力できます。</p>
   </div>
 
   <div class="card">
@@ -221,17 +249,12 @@
       </div>
     </div>
 
-    <!-- 共通カレンダー（A・B用） -->
-    <div id="calendarBox">
-      <div class="cal-head">
-        <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-    </div>
+    <!-- 共通カレンダー（A・B用：3ヶ月スクロール） -->
+    <div id="calendarBox" class="scroll-cal"></div>
 
     <!-- パターンC -->
     <div id="panelC" style="display:none;">
-      <p class="hint">午前＋夕方など、同じ日に複数枠を追加できます（同じ時間帯は重複しません）。</p>
+      <p class="hint">3ヶ月分の範囲から日付を選び、午前＋夕方など複数枠を追加できます（同じ時間帯は重複しません）。</p>
       <div class="field">
         <label for="cDate">希望日</label>
         <input id="cDate" type="date" />
@@ -278,13 +301,29 @@
     const nameInput = document.getElementById('nameInput');
     const monthInput = document.getElementById('monthInput');
     const paidLeaveInput = document.getElementById('paidLeaveInput');
-    const calGrid = document.getElementById('calGrid');
+    const periodCaption = document.getElementById('periodCaption');
+    const calendarBox = document.getElementById('calendarBox');
     const cDate = document.getElementById('cDate');
     const cStart = document.getElementById('cStart');
     const cEnd = document.getElementById('cEnd');
     const summaryList = document.getElementById('summaryList');
     const countSummary = document.getElementById('countSummary');
     const submitBtn = document.getElementById('submitBtn');
+
+    function formatDate(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // 基準月(YYYY-MM)に対する「前月21日〜当月20日」のシフト期間
+    function getShiftPeriod(year, month1Based) {
+      const start = new Date(year, month1Based - 2, 21);
+      const end = new Date(year, month1Based - 1, 20);
+      return {
+        label: `${month1Based}月分（${formatDate(start)} 〜 ${formatDate(end)}）`,
+        start,
+        end,
+      };
+    }
 
     function getDayState(dateStr) {
       if (!dayMap.has(dateStr)) {
@@ -311,10 +350,10 @@
 
     function initDefaults() {
       const now = new Date();
-      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      const ym = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`;
-      monthInput.value = ym;
-      syncCDateBounds();
+      const base = now.getDate() >= 21
+        ? new Date(now.getFullYear(), now.getMonth() + 2, 1)
+        : new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      monthInput.value = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`;
 
       START_TIMES.forEach(t => cStart.add(new Option(t, t)));
       END_TIMES.forEach(t => cEnd.add(new Option(t, t)));
@@ -322,86 +361,128 @@
       cEnd.value = '12:00';
     }
 
-    function syncCDateBounds() {
+    function syncThreeMonthBounds() {
       const [y, m] = monthInput.value.split('-').map(Number);
-      if (!y || !m) return;
-      const lastDay = new Date(y, m, 0).getDate();
-      const min = `${monthInput.value}-01`;
-      const max = `${monthInput.value}-${String(lastDay).padStart(2, '0')}`;
-      cDate.min = min;
-      cDate.max = max;
-      if (!cDate.value || cDate.value < min || cDate.value > max) {
-        cDate.value = min;
+      if (!y || !m) return null;
+
+      const prevP = getShiftPeriod(y, m - 1);
+      const currP = getShiftPeriod(y, m);
+      const nextP = getShiftPeriod(y, m + 1);
+
+      periodCaption.textContent = `表示中：${prevP.label} ／ ${currP.label} ／ ${nextP.label}`;
+
+      const minStr = formatDate(prevP.start);
+      const maxStr = formatDate(nextP.end);
+      cDate.min = minStr;
+      cDate.max = maxStr;
+      if (!cDate.value || cDate.value < minStr || cDate.value > maxStr) {
+        cDate.value = formatDate(currP.start);
       }
+
+      return [
+        { ...prevP, isCurrent: false },
+        { ...currP, isCurrent: true },
+        { ...nextP, isCurrent: false },
+      ];
     }
 
     function renderCalendar() {
-      calGrid.innerHTML = '';
-      const [y, m] = monthInput.value.split('-').map(Number);
-      if (!y || !m) return;
+      const periods = syncThreeMonthBounds();
+      if (!periods) return;
 
-      const firstDow = new Date(y, m - 1, 1).getDay();
-      const lastDate = new Date(y, m, 0).getDate();
+      calendarBox.innerHTML = '';
+      let currentBlockEl = null;
 
-      for (let i = 0; i < firstDow; i++) {
-        const blank = document.createElement('button');
-        blank.type = 'button';
-        blank.className = 'day-btn';
-        blank.disabled = true;
-        calGrid.appendChild(blank);
-      }
+      periods.forEach(period => {
+        const block = document.createElement('div');
+        block.className = 'period-block';
+        if (period.isCurrent) currentBlockEl = block;
 
-      for (let d = 1; d <= lastDate; d++) {
-        const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const st = dayMap.get(dateStr);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'day-btn';
+        const header = document.createElement('div');
+        header.className = 'period-header' + (period.isCurrent ? ' current' : '');
+        header.textContent = period.label + (period.isCurrent ? ' ★メイン' : '');
+        block.appendChild(header);
 
-        let mark = '';
-        if (st) {
-          if (st.ng) {
-            btn.classList.add('ng');
-            mark = 'NG';
-          } else if (st.slots.length > 0) {
-            btn.classList.add('work');
-            if (st.slots.length === 1) {
-              const s = st.slots[0];
-              mark = `${s.startTime}〜${s.endTime.replace('翌 ', '翌')}`;
-            } else {
-              mark = `${st.slots.length}枠`;
-            }
-          }
+        const head = document.createElement('div');
+        head.className = 'cal-head';
+        head.innerHTML = '<div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>';
+        block.appendChild(head);
+
+        const grid = document.createElement('div');
+        grid.className = 'cal-grid';
+
+        const firstDow = period.start.getDay();
+        for (let i = 0; i < firstDow; i++) {
+          const blank = document.createElement('button');
+          blank.type = 'button';
+          blank.className = 'day-btn';
+          blank.disabled = true;
+          grid.appendChild(blank);
         }
-        btn.innerHTML = `<span class="day-num">${d}</span><span class="day-mark">${mark}</span>`;
 
-        btn.addEventListener('click', () => {
-          if (currentTab === 'A') {
-            const cur = getDayState(dateStr);
-            if (cur.ng) {
-              cur.ng = false;
-            } else {
-              cur.ng = true;
-              cur.slots = [];
-            }
-            cleanupDayState(dateStr);
-          } else if (currentTab === 'B') {
-            const cur = getDayState(dateStr);
-            const idx = cur.slots.findIndex(
-              s => s.startTime === currentPreset.startTime && s.endTime === currentPreset.endTime
-            );
-            if (idx >= 0) {
-              cur.slots.splice(idx, 1);
-              cleanupDayState(dateStr);
-            } else {
-              addSlot(dateStr, currentPreset.startTime, currentPreset.endTime, 'B');
+        const cursor = new Date(period.start);
+        while (cursor <= period.end) {
+          const dateStr = formatDate(cursor);
+          const dNum = cursor.getDate();
+          const mNum = cursor.getMonth() + 1;
+          const st = dayMap.get(dateStr);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'day-btn';
+
+          let mark = '';
+          if (st) {
+            if (st.ng) {
+              btn.classList.add('ng');
+              mark = 'NG';
+            } else if (st.slots.length > 0) {
+              btn.classList.add('work');
+              mark = st.slots.length === 1
+                ? `${st.slots[0].startTime}〜${st.slots[0].endTime.replace('翌 ', '翌')}`
+                : `${st.slots.length}枠`;
             }
           }
-          renderCalendar();
-          renderSummary();
-        });
 
-        calGrid.appendChild(btn);
+          const subLabel = dNum === 1 || dNum === 21 ? `${mNum}/${dNum}` : `${dNum}`;
+          btn.innerHTML = `<span class="day-num">${subLabel}</span><span class="day-mark">${mark}</span>`;
+
+          btn.addEventListener('click', () => {
+            if (currentTab === 'A') {
+              const cur = getDayState(dateStr);
+              if (cur.ng) {
+                cur.ng = false;
+              } else {
+                cur.ng = true;
+                cur.slots = [];
+              }
+              cleanupDayState(dateStr);
+            } else if (currentTab === 'B') {
+              const cur = getDayState(dateStr);
+              const idx = cur.slots.findIndex(
+                s => s.startTime === currentPreset.startTime && s.endTime === currentPreset.endTime
+              );
+              if (idx >= 0) {
+                cur.slots.splice(idx, 1);
+                cleanupDayState(dateStr);
+              } else {
+                addSlot(dateStr, currentPreset.startTime, currentPreset.endTime, 'B');
+              }
+            }
+            renderCalendar();
+            renderSummary();
+          });
+
+          grid.appendChild(btn);
+          cursor.setDate(cursor.getDate() + 1);
+        }
+
+        block.appendChild(grid);
+        calendarBox.appendChild(block);
+      });
+
+      if (currentBlockEl) {
+        currentBlockEl.scrollIntoView({ block: 'nearest' });
       }
     }
 
@@ -480,8 +561,6 @@
     });
 
     monthInput.addEventListener('change', () => {
-      dayMap.clear();
-      syncCDateBounds();
       renderCalendar();
       renderSummary();
     });
@@ -505,12 +584,17 @@
           });
         }
       }
-      if (entries.length === 0) return alert('希望日が1件も入力されていません。');
+
+      const paidLeaveDays = Number(paidLeaveInput.value || 0);
+      if (entries.length === 0 && paidLeaveDays === 0) {
+        const okNoChange = confirm('希望日が0件・有給買取0日ですが、「変更なし（固定シフトどおり）」として送信しますか？');
+        if (!okNoChange) return;
+      }
 
       const payload = {
         targetMonth: monthInput.value,
         name,
-        paidLeaveDays: Number(paidLeaveInput.value || 0),
+        paidLeaveDays,
         entries
       };
 
@@ -526,7 +610,7 @@
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || '送信失敗');
 
-        alert(`送信しました（${entries.length}件 / 有給買い取り希望：${payload.paidLeaveDays}日）`);
+        alert(`送信しました（${entries.length}件 / 有給買取希望：${payload.paidLeaveDays}日）`);
         if (window.liff && liff.isInClient()) {
           liff.closeWindow();
         }
