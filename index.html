@@ -814,8 +814,8 @@ function loadLocalDraft() {
 
       const paidLeaveDays = Number(paidLeaveInput.value || 0);
       const cancelDates = Array.from(cancelSet);
-      if (entries.length === 0 && cancelDates.length === 0 && !clearAllPending && paidLeaveDays === 0) {
-        const okNoChange = confirm('希望日が0件・有給買取0日ですが、「変更なし（固定シフトどおり）」として送信しますか？');
+if (entries.length === 0 && cancelDates.length === 0 && !clearAllPending && paidLeaveDays === 0) {
+  const okNoChange = confirm('希望日が0件・有給買取0日ですが、「変更なし（固定シフトどおり）」として送信しますか？');
         if (!okNoChange) return;
       }
 
@@ -840,12 +840,14 @@ function loadLocalDraft() {
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || '送信失敗');
 
-        lockNameIfNeeded(name);
-        alert(`送信しました（${entries.length}件 / 取消：${clearAllPending ? '全件' : cancelDates.length + '日'} / 有給買取希望：${payload.paidLeaveDays}日）`);
-        await loadSubmittedData();
-        if (window.liff && liff.isInClient()) {
-          liff.closeWindow();
-        }
+       lockNameIfNeeded(name);
+saveLocalDraft();
+alert(`送信しました（${entries.length}件 / 取消：${clearAllPending ? '全件' : cancelDates.length + '日'} / 有給買取希望：${payload.paidLeaveDays}日）`);
+try {
+  await loadSubmittedData();
+} catch (e) {
+  console.warn('再読み込みスキップ（手元ドラフトは保持）:', e);
+}
       } catch (err) {
         alert('送信エラー：' + err.message);
       } finally {
@@ -856,9 +858,11 @@ function loadLocalDraft() {
 
     (async () => {
       initDefaults();
-      initNameLock();
-      renderCalendar();
-      renderSummary();
+initNameLock();
+loadLocalDraft();
+renderCalendar();
+renderSummary();
+
       if (window.liff && LIFF_ID !== 'YOUR_LIFF_ID') {
         try {
           await liff.init({ liffId: LIFF_ID });
